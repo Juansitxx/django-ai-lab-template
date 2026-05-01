@@ -16,10 +16,13 @@ urlpatterns = [
     path("pedidos/<int:pk>/eliminar/", views.eliminar_pedido, name="eliminar_pedido"),
     path("pedidos/nuevo-items", views.crear_pedido_items, name="crear_pedido_items"),
     path("pedidos/<int:pk>/editar-items/", views.editar_pedido_items, name="editar_pedido_items"),
-    
+    path("pedidos/<int:pk>/eliminar/", views.eliminar_pedido, name="eliminar_pedido"),
+
     path("clientes/", views.lista_clientes, name="lista_clientes"),
     path("clientes/<int:pk>", views.detalle_cliente, name="detalle_cliente"),
     path("clientes/nuevo/", views.crear_cliente, name="crear_cliente"),
     path("clientes/<int:pk>/editar/", views.editar_cliente, name="editar_cliente"),
     path("clientes/<int:pk>/eliminar/", views.eliminar_cliente, name="eliminar_cliente"),
+    
+    path("buscar/", views.buscar_view, name="buscar"),
 ]

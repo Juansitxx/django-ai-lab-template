@@ -3,31 +3,21 @@ from django.db import transaction
 from django.db.models import Sum, F
 from .models import Producto, Pedido, Cliente
 from .forms import ProductoForm, ClienteForm, PedidoSimpleForm, PedidoItemFormSet
+from django.views.decorators.http import require_GET
+from core.ia.buscador import buscar_productos
 
-'''
-Vista de inicio
-(Solo muestra una plantilla básica sin datos)
-'''
+
 def home(request):
     return render(request, "tienda/home.html", {})
 
-'''
-Vista para listar los productos
-'''
 def lista_productos(request):
     productos = Producto.objects.all().order_by("nombre")
     return render(request, "tienda/lista_productos.html", {"productos": productos})
 
-'''
-Vista de detalle de un producto
-'''
 def detalle_producto(request, pk):
     producto = get_object_or_404(Producto, pk=pk)
     return render(request, "tienda/detalle_producto.html", {"producto": producto})
 
-'''
-Vista que lista todos los pedidos
-'''
 def lista_pedidos(request):
     pedidos = Pedido.objects.annotate(
         total_productos=Sum("items__cantidad"),
@@ -35,9 +25,6 @@ def lista_pedidos(request):
     )
     return render(request, "tienda/lista_pedidos.html", {"pedidos": pedidos})
 
-'''
-Vista de detalle del pedido
-'''
 def detalle_pedido(request, pk):
     pedido = get_object_or_404(
         Pedido.objects.select_related("cliente").prefetch_related("items__producto"),
@@ -56,19 +43,13 @@ def detalle_pedido(request, pk):
             "total_pedido": total_pedido,
         })
 
-'''
-Eliminar pedido
-'''
 def eliminar_pedido(request, pk):
     pedido = get_object_or_404(Pedido, pk=pk)
     if request.method == "POST":
         pedido.delete()
         return redirect("tienda:lista_pedidos")
-    return render(request, "tienda/eliminar_pedido.html", {"pedido": pedido})
+    return render(request, "tienda/eliminar_pedido_items.html", {"pedido": pedido})
 
-'''
-Crear pedido con items
-'''
 @transaction.atomic
 def crear_pedido_items(request):
     if request.method == "POST":
@@ -95,22 +76,19 @@ def crear_pedido_items(request):
         "productos_dict": productos_dict,
     })
 
-'''
-Editar un pedido
-'''
 @transaction.atomic
 def editar_pedido_items(request, pk):
     pedido = get_object_or_404(Pedido, pk=pk)
     if request.method == "POST":
         pedido_form = PedidoSimpleForm(request.POST, instance=pedido)
-        formset= PedidoItemFormSet(request.POST, instance=pedido)
+        formset = PedidoItemFormSet(request.POST, instance=pedido)
         if pedido_form.is_valid() and formset.is_valid():
             pedido_form.save()
             formset.save()
             return redirect("tienda:detalle_pedido", pk=pedido.pk)
     else:
         pedido_form = PedidoSimpleForm(instance=pedido)
-        formset= PedidoItemFormSet(instance=pedido)
+        formset = PedidoItemFormSet(instance=pedido)
     
     return render(request, "tienda/editar_pedido_items.html", {
         "pedido": pedido,
@@ -118,12 +96,9 @@ def editar_pedido_items(request, pk):
         "formset": formset,
     })
 
-'''
-Vista de detalle de un cliente
-'''
 def detalle_cliente(request, pk):
     cliente = get_object_or_404(Cliente, pk=pk)
-    pedidos = cliente.pedidos.select_related("cliente").prefetch_related("productos"). order_by("-fecha")
+    pedidos = cliente.pedidos.select_related("cliente").prefetch_related("productos").order_by("-fecha")
     return render(
         request, 
         "tienda/detalle_cliente.html", 
@@ -166,9 +141,6 @@ def eliminar_producto(request, pk):
     
     return render(request, "tienda/eliminar_producto.html", {"producto": producto})
 
-'''
-Vista que lista todos los clientes
-'''
 def lista_clientes(request):
     clientes = Cliente.objects.all().order_by("nombre")
     return render(request, "tienda/lista_clientes.html", {"clientes": clientes})
@@ -182,7 +154,7 @@ def crear_cliente(request):
     else:
         form = ClienteForm()
 
-    return render(request, "tienda/crear_cliente.html", {"form": form})  
+    return render(request, "tienda/crear_cliente.html", {"form": form})
 
 def editar_cliente(request, pk):
     cliente = get_object_or_404(Cliente, pk=pk)
@@ -205,3 +177,13 @@ def eliminar_cliente(request, pk):
         return redirect("tienda:lista_clientes")
     
     return render(request, "tienda/eliminar_cliente.html", {"cliente": cliente})
+
+
+@require_GET
+def buscar_view(request):
+    q = request.GET.get("q", "")
+    resultados = buscar_productos(q, k=5) if q else []
+    return render(request, "tienda/buscar.html", {
+        "q": q,
+        "resultados": resultados,
+    })
